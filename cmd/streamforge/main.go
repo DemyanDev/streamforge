@@ -14,6 +14,7 @@ import (
 	"github.com/DemyanDev/streamforge/internal/delivery"
 	"github.com/DemyanDev/streamforge/internal/httpapi"
 	"github.com/DemyanDev/streamforge/internal/queue"
+	"github.com/DemyanDev/streamforge/internal/signing"
 )
 
 func main() {
@@ -28,11 +29,22 @@ func main() {
 	defer stop()
 
 	events := queue.NewMemory(cfg.QueueCapacity)
+	var requestSigner delivery.RequestSigner
+	if !cfg.SigningSecret.IsZero() {
+		configuredSigner, signerErr := signing.NewSigner(cfg.SigningSecret, cfg.SigningKeyID)
+		if signerErr != nil {
+			logger.Error("configure request signing", "error", signerErr)
+			os.Exit(1)
+		}
+		requestSigner = configuredSigner
+		logger.Info("webhook request signing enabled", "key_id", cfg.SigningKeyID)
+	}
 	worker := delivery.NewWorker(events, delivery.WorkerConfig{
 		Concurrency:    cfg.WorkerConcurrency,
 		RequestTimeout: cfg.DeliveryTimeout,
 		MaxAttempts:    cfg.MaxDeliveryAttempts,
 		BaseBackoff:    cfg.RetryBaseBackoff,
+		Signer:         requestSigner,
 	}, logger)
 
 	workerDone := make(chan error, 1)

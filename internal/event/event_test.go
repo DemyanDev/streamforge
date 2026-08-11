@@ -49,6 +49,10 @@ func TestNewValidation(t *testing.T) {
 		{"empty payload", func(input *NewInput) { input.Payload = nil }, ErrEmptyPayload},
 		{"large payload", func(input *NewInput) { input.Payload = make([]byte, MaxPayloadBytes+1) }, ErrPayloadTooLarge},
 		{"reserved header", func(input *NewInput) { input.Headers = map[string]string{"Host": "evil.example"} }, nil},
+		{"reserved event id", func(input *NewInput) { input.Headers = map[string]string{"x-streamforge-event-id": "forged"} }, nil},
+		{"reserved signature", func(input *NewInput) { input.Headers = map[string]string{"X-StreamForge-Signature": "forged"} }, nil},
+		{"reserved timestamp", func(input *NewInput) { input.Headers = map[string]string{"X-StreamForge-Timestamp": "0"} }, nil},
+		{"reserved key id", func(input *NewInput) { input.Headers = map[string]string{"X-StreamForge-Key-Id": "forged"} }, nil},
 		{"header with whitespace", func(input *NewInput) { input.Headers = map[string]string{"X Bad": "value"} }, nil},
 		{"multiline header", func(input *NewInput) { input.Headers = map[string]string{"X-Test": "ok\r\nbad"} }, nil},
 	}

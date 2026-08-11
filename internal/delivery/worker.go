@@ -14,6 +14,7 @@ import (
 
 	"github.com/DemyanDev/streamforge/internal/event"
 	"github.com/DemyanDev/streamforge/internal/queue"
+	"github.com/DemyanDev/streamforge/internal/signing"
 )
 
 const maxResponseBodyBytes = 4 << 10
@@ -27,11 +28,16 @@ type HTTPDoer interface {
 	Do(*http.Request) (*http.Response, error)
 }
 
+type RequestSigner interface {
+	Sign(eventID string, payload []byte, timestamp time.Time) (signing.Headers, error)
+}
+
 type WorkerConfig struct {
 	Concurrency    int
 	RequestTimeout time.Duration
 	MaxAttempts    int
 	BaseBackoff    time.Duration
+	Signer         RequestSigner
 }
 
 type Worker struct {
@@ -146,6 +152,13 @@ func (w *Worker) deliverOnce(ctx context.Context, item *event.Event) error {
 	for key, value := range item.Headers {
 		req.Header.Set(key, value)
 	}
+	if w.cfg.Signer != nil {
+		headers, err := w.cfg.Signer.Sign(item.ID, item.Payload, w.now().UTC())
+		if err != nil {
+			return &signatureError{err: err}
+		}
+		headers.Apply(req.Header)
+	}
 	// Protocol headers are written last so tenant input cannot override delivery identity.
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "StreamForge/0.1")
@@ -168,6 +181,11 @@ type transportError struct{ err error }
 
 func (e *transportError) Error() string { return "delivery transport: " + e.err.Error() }
 func (e *transportError) Unwrap() error { return e.err }
+
+type signatureError struct{ err error }
+
+func (e *signatureError) Error() string { return "sign delivery request: " + e.err.Error() }
+func (e *signatureError) Unwrap() error { return e.err }
 
 type statusError struct {
 	code int

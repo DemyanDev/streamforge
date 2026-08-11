@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/DemyanDev/streamforge/internal/signing"
 )
 
 const (
@@ -25,6 +27,18 @@ var (
 	ErrTooManyHeaders  = errors.New("too many headers")
 	ErrHeadersTooLarge = errors.New("headers exceed 16 KiB")
 )
+
+var reservedHeaderNames = map[string]struct{}{
+	"content-length":                         {},
+	"content-type":                           {},
+	"host":                                   {},
+	"user-agent":                             {},
+	"x-streamforge-attempt":                  {},
+	"x-streamforge-event-id":                 {},
+	strings.ToLower(signing.HeaderKeyID):     {},
+	strings.ToLower(signing.HeaderSignature): {},
+	strings.ToLower(signing.HeaderTimestamp): {},
+}
 
 type Status string
 
@@ -153,8 +167,7 @@ func validHeaderName(name string) bool {
 	if name == "" {
 		return false
 	}
-	canonical := http.CanonicalHeaderKey(name)
-	if strings.EqualFold(canonical, "Host") || strings.EqualFold(canonical, "Content-Length") {
+	if _, reserved := reservedHeaderNames[strings.ToLower(name)]; reserved {
 		return false
 	}
 	for i := 0; i < len(name); i++ {

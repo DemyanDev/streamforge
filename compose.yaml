@@ -1,0 +1,28 @@
+services:
+  streamforge:
+    build:
+      context: .
+    environment:
+      HTTP_ADDRESS: ":8080"
+      QUEUE_CAPACITY: "4096"
+      WORKER_CONCURRENCY: "16"
+      DELIVERY_TIMEOUT: "10s"
+      MAX_DELIVERY_ATTEMPTS: "5"
+      RETRY_BASE_BACKOFF: "250ms"
+      SHUTDOWN_TIMEOUT: "15s"
+    ports:
+      - "8080:8080"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/healthcheck"]
+      interval: 10s
+      timeout: 2s
+      retries: 3
+      start_period: 5s

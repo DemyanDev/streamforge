@@ -6,6 +6,8 @@ import (
 	"os"
 	"strconv"
 	"time"
+
+	"github.com/DemyanDev/streamforge/internal/signing"
 )
 
 const (
@@ -16,6 +18,7 @@ const (
 	defaultMaxAttempts       = 5
 	defaultRetryBaseBackoff  = 250 * time.Millisecond
 	defaultShutdownTimeout   = 15 * time.Second
+	defaultSigningKeyID      = "primary"
 	maximumWorkerConcurrency = 256
 	maximumQueueCapacity     = 1_000_000
 )
@@ -28,6 +31,8 @@ type Config struct {
 	MaxDeliveryAttempts int
 	RetryBaseBackoff    time.Duration
 	ShutdownTimeout     time.Duration
+	SigningSecret       signing.Secret
+	SigningKeyID        string
 }
 
 func FromEnv() (Config, error) {
@@ -39,6 +44,7 @@ func FromEnv() (Config, error) {
 		MaxDeliveryAttempts: defaultMaxAttempts,
 		RetryBaseBackoff:    defaultRetryBaseBackoff,
 		ShutdownTimeout:     defaultShutdownTimeout,
+		SigningKeyID:        envOrDefault("SIGNING_KEY_ID", defaultSigningKeyID),
 	}
 
 	var err error
@@ -59,6 +65,12 @@ func FromEnv() (Config, error) {
 	}
 	if cfg.ShutdownTimeout, err = durationFromEnv("SHUTDOWN_TIMEOUT", defaultShutdownTimeout); err != nil {
 		return Config{}, err
+	}
+	if raw, ok := os.LookupEnv("SIGNING_SECRET"); ok && raw != "" {
+		cfg.SigningSecret, err = signing.ParseSecret(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("parse SIGNING_SECRET: %w", err)
+		}
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -88,6 +100,11 @@ func (c Config) Validate() error {
 	}
 	if c.ShutdownTimeout <= 0 {
 		return errors.New("SHUTDOWN_TIMEOUT must be positive")
+	}
+	if !c.SigningSecret.IsZero() {
+		if err := signing.ValidateKeyID(c.SigningKeyID); err != nil {
+			return fmt.Errorf("SIGNING_KEY_ID: %w", err)
+		}
 	}
 	return nil
 }

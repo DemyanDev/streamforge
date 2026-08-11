@@ -14,7 +14,7 @@ StreamForge reaches `v1.0.0` only when it has durable storage, horizontal scalin
 - [x] Retryable status classification.
 - [x] Unit and race-test CI.
 - [x] Container image and local Compose environment.
-- [ ] Add HMAC request signing with secret-safe logs.
+- [x] Add HMAC request signing with secret-safe logs.
 - [ ] Add retry jitter and `Retry-After` handling.
 - [ ] Add in-memory event status lookup endpoint.
 - [ ] Add deterministic clock and ID interfaces throughout the core.

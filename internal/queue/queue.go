@@ -19,17 +19,19 @@ type Queue interface {
 }
 
 type Memory struct {
-	items  chan *event.Event
-	mu     sync.RWMutex
-	closed bool
-	once   sync.Once
+	items chan *event.Event
+	done  chan struct{}
+	once  sync.Once
 }
 
 func NewMemory(capacity int) *Memory {
 	if capacity < 1 {
 		capacity = 1
 	}
-	return &Memory{items: make(chan *event.Event, capacity)}
+	return &Memory{
+		items: make(chan *event.Event, capacity),
+		done:  make(chan struct{}),
+	}
 }
 
 func (q *Memory) Enqueue(ctx context.Context, item *event.Event) error {
@@ -37,17 +39,17 @@ func (q *Memory) Enqueue(ctx context.Context, item *event.Event) error {
 		return ErrNilEvent
 	}
 
-	// The read lock intentionally spans the send. Close takes the write lock,
-	// so the channel cannot be closed between the state check and the send.
-	q.mu.RLock()
-	defer q.mu.RUnlock()
-	if q.closed {
+	select {
+	case <-q.done:
 		return ErrClosed
+	default:
 	}
 
 	select {
 	case q.items <- item:
 		return nil
+	case <-q.done:
+		return ErrClosed
 	case <-ctx.Done():
 		return ctx.Err()
 	}
@@ -55,11 +57,10 @@ func (q *Memory) Enqueue(ctx context.Context, item *event.Event) error {
 
 func (q *Memory) Dequeue(ctx context.Context) (*event.Event, error) {
 	select {
-	case item, ok := <-q.items:
-		if !ok {
-			return nil, ErrClosed
-		}
+	case item := <-q.items:
 		return item, nil
+	case <-q.done:
+		return nil, ErrClosed
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
@@ -67,10 +68,7 @@ func (q *Memory) Dequeue(ctx context.Context) (*event.Event, error) {
 
 func (q *Memory) Close() {
 	q.once.Do(func() {
-		q.mu.Lock()
-		q.closed = true
-		close(q.items)
-		q.mu.Unlock()
+		close(q.done)
 	})
 }
 

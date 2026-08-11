@@ -70,6 +70,28 @@ func TestMemoryCloseIsIdempotent(t *testing.T) {
 	}
 }
 
+func TestMemoryCloseUnblocksBlockedEnqueue(t *testing.T) {
+	q := NewMemory(1)
+	if err := q.Enqueue(context.Background(), &event.Event{ID: "first"}); err != nil {
+		t.Fatalf("first Enqueue() error = %v", err)
+	}
+
+	result := make(chan error, 1)
+	go func() {
+		result <- q.Enqueue(context.Background(), &event.Event{ID: "blocked"})
+	}()
+
+	q.Close()
+	select {
+	case err := <-result:
+		if !errors.Is(err, ErrClosed) {
+			t.Fatalf("blocked Enqueue() error = %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("Close did not unblock Enqueue")
+	}
+}
+
 func TestNewMemoryNormalizesInvalidCapacity(t *testing.T) {
 	q := NewMemory(0)
 	if q.Cap() != 1 {

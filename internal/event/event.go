@@ -154,7 +154,27 @@ func validHeaderName(name string) bool {
 		return false
 	}
 	canonical := http.CanonicalHeaderKey(name)
-	return canonical != "" && !strings.EqualFold(canonical, "Host") && !strings.EqualFold(canonical, "Content-Length")
+	if strings.EqualFold(canonical, "Host") || strings.EqualFold(canonical, "Content-Length") {
+		return false
+	}
+	for i := 0; i < len(name); i++ {
+		if !isTokenCharacter(name[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func isTokenCharacter(value byte) bool {
+	if value >= 'a' && value <= 'z' || value >= 'A' && value <= 'Z' || value >= '0' && value <= '9' {
+		return true
+	}
+	switch value {
+	case '!', '#', '$', '%', '&', '\'', '*', '+', '-', '.', '^', '_', '`', '|', '~':
+		return true
+	default:
+		return false
+	}
 }
 
 func randomID() (string, error) {

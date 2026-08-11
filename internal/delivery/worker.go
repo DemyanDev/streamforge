@@ -143,13 +143,14 @@ func (w *Worker) deliverOnce(ctx context.Context, item *event.Event) error {
 	if err != nil {
 		return fmt.Errorf("build request: %w", err)
 	}
+	for key, value := range item.Headers {
+		req.Header.Set(key, value)
+	}
+	// Protocol headers are written last so tenant input cannot override delivery identity.
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "StreamForge/0.1")
 	req.Header.Set("X-StreamForge-Event-ID", item.ID)
 	req.Header.Set("X-StreamForge-Attempt", strconv.Itoa(item.Attempts))
-	for key, value := range item.Headers {
-		req.Header.Set(key, value)
-	}
 
 	resp, err := w.client.Do(req)
 	if err != nil {

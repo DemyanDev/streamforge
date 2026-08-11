@@ -49,6 +49,7 @@ func TestNewValidation(t *testing.T) {
 		{"empty payload", func(input *NewInput) { input.Payload = nil }, ErrEmptyPayload},
 		{"large payload", func(input *NewInput) { input.Payload = make([]byte, MaxPayloadBytes+1) }, ErrPayloadTooLarge},
 		{"reserved header", func(input *NewInput) { input.Headers = map[string]string{"Host": "evil.example"} }, nil},
+		{"header with whitespace", func(input *NewInput) { input.Headers = map[string]string{"X Bad": "value"} }, nil},
 		{"multiline header", func(input *NewInput) { input.Headers = map[string]string{"X-Test": "ok\r\nbad"} }, nil},
 	}
 	for _, tt := range tests {
